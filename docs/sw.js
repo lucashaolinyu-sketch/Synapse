@@ -1,4 +1,4 @@
-const prefix='synapse-study-'+self.registration.scope+'@',key=prefix+'synapse-vdfaaa1b9020d99',urls=['./','./index.html','./app.webmanifest','./icon-192.png','./icon-512.png'];
+const prefix='synapse-study-'+self.registration.scope+'@',key=prefix+'synapse-v4a8250b9aa1575',urls=['./','./index.html','./app.webmanifest','./icon-192.png','./icon-512.png'];
 self.oninstall=e=>e.waitUntil(caches.open(key).then(c=>c.addAll(urls)));
 self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(prefix)&&k!==key).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
 self.onfetch=e=>{
