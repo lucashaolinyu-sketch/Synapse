@@ -55,26 +55,28 @@ function go(k){
  if(window.ES?.leave)ES.leave()
  if(typeof stopReview==='function')stopReview()
  menu(false);closePop();route=k
- el('rail').innerHTML=`<div class="brand">${logo}Synapse <span class="pill">1.3</span></div>`+Object.entries(nav).map(([id,[label,path]])=>({practice:'<small>学习与训练</small>',courses:'<small>资料与工具</small>'}[id]||'')+`<button class="${k===id?'active':''}" onclick="go('${id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>${label}</button>`).join('')+'<div class="profile">Synapse　·　Web<br>本机学习空间</div>'
+ el('rail').innerHTML=`<div class="brand">${logo}Synapse <span class="pill">1.4</span></div>`+Object.entries(nav).map(([id,[label,path]])=>({practice:'<small>学习与训练</small>',courses:'<small>资料与工具</small>'}[id]||'')+`<button class="${k===id?'active':''}" onclick="go('${id}')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>${label}</button>`).join('')+'<div class="profile">Synapse　·　Web<br>本机学习空间</div>'
  el('crumb').textContent=nav[k][0]
  redraw();window.scrollTo(0,0)
 }
 function redraw(){const f={home,data:dataPage,ai:assistantPage,essays:essayPage,drawings:drawPage}[route]||(['practice','mistakes','flashcards','planner','past','analytics'].includes(route)?window[route]:catalog);f()}
 let masteryCache,cacheKey
 function home(){
- if(!db.courses.length)return welcomeStudy()
+ IP.stamp()
+ if(!db.courses.length&&!db.tasks.length)return welcomeStudy()
 
  const now=Date.now(),today=day(),d=new Date(),start=new Date(d.getFullYear(),d.getMonth(),d.getDate()-(d.getDay()+6)%7),events=[...db.attempts,...db.reviews,...db.sessions]
  const times={},days=new Set()
  let week=0
  for(let e of events){let date=day(e.at);days.add(date);times[date]=(times[date]||0)+e.seconds;if(e.at>=+start&&e.at<=now)week+=e.seconds}
  let streak=0,cur=new Date();if(!days.has(today))cur.setDate(cur.getDate()-1);while(days.has(day(cur))){streak++;cur.setDate(cur.getDate()-1)}
- const plan=todayPlan(),cards=dueCards(),ex=db.courses.filter(c=>c.exam>=today).sort((a,b)=>a.exam.localeCompare(b.exam))[0],ratio=week/(db.settings.hours*3600)*100
+ const snapshot=IP.snapshot(),plan=snapshot.plan,ex=db.courses.filter(c=>c.exam>=today).sort((a,b)=>a.exam.localeCompare(b.exam))[0],ratio=week/(db.settings.hours*3600)*100
  const ps=db.points.map(p=>({...p,m:mastery(p.id)})),weak=ps.filter(p=>p.m!=null).sort((a,b)=>a.m-b.m),risk=[...db.cards,...db.questions].filter(x=>x.srs&&!x.paused&&x.due<=now+86400000).sort((a,b)=>a.due-b.due)
  const mins=s=>s>0&&s<60?Math.round(s)+' 秒':Math.round((s||0)/60)+' 分钟'
  const due=db.cards.filter(c=>!c.paused&&c.due&&c.due<=now).length
- const topTask=plan.find(t=>t.time>=d.toTimeString().slice(0,5))||plan[0]
- const startTitle=topTask?.title||(cards.length?'主动回忆 · Flashcards':db.questions.length?'每日练习':'添加第一份学习资料')
+ const topTask=plan.find(t=>t.deadline&&t.deadline<=today)||plan.find(t=>t.retry)||plan.find(t=>t.time>=d.toTimeString().slice(0,5))||plan[0]
+ homeTasks=plan
+ const startTitle=topTask?.title||(snapshot.waiting.length?'今天还有任务未排入时间表':snapshot.left<5?'今天的学习时间已用完':db.questions.length||db.cards.length?'当前没有到期练习':'安排今天的学习')
 
  const tint=c=>['#5276cf','#259b85','#986dcc','#cb8251'][Math.max(0,db.courses.findIndex(x=>x.id===c))%4]
  const task=topTask,course=by('courses',task?.course)
@@ -84,9 +86,9 @@ function home(){
  }).join('')
  const icon=k=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="${nav[k][1]}"/></svg>`
  show(`<div class="between welcome"><div><p class="eyebrow">${d.toLocaleDateString('en-IE',{weekday:'long',day:'numeric',month:'long',year:'numeric'})}</p><h1>${d.getHours()<12?'早上':d.getHours()<18?'下午':'晚上'}好</h1></div><button onclick="go('courses')">${icon('planner')}　${ex?esc(ex.id)+' · 距考试 '+Math.round((Date.parse(ex.exam)-Date.parse(today))/86400000)+' 天':'设置考试日期'}</button></div>
- <div class="hero focus"><div><span class="focusLabel">今日优先　/　${esc(task?.course||'自主学习')}</span><h2>${esc(startTitle)}</h2><p>${esc([course?.name,task?.minutes?'预计 '+task.minutes+' 分钟':''].filter(Boolean).join('　·　'))}</p><button class="primary" onclick="startToday(${Math.max(0,plan.indexOf(topTask))})">Start Studying　 →</button></div><svg aria-hidden="true" class="helix" viewBox="0 0 400 250">${dna}</svg></div>
+ <div class="hero focus"><div><span class="focusLabel">今日优先　/　${esc(task?.course||'自主学习')}</span><h2>${esc(startTitle)}</h2><p>${esc([course?.name,task?.minutes?'预计 '+task.minutes+' 分钟':'可以添加自定任务，或稍后回来查看到期练习。',task?.deadline?'截止 '+task.deadline:task?.reason].filter(Boolean).join('　·　'))}</p><button class="primary" onclick="startToday(${Math.max(0,plan.indexOf(topTask))})">${task?'开始学习':'查看计划'}　 →</button></div><svg aria-hidden="true" class="helix" viewBox="0 0 400 250">${dna}</svg></div>
  <div class="metrics stats">${[['planner','今日学习',mins(times[today])],['analytics','本周目标 · '+pct(ratio),(week/3600).toFixed(1)+' / '+db.settings.hours+' h'],['flashcards','到期卡片 · 新增题目',due+' · '+db.questions.filter(q=>q.created&&day(q.created)===today).length],['analytics','连续学习',streak+' 天']].map(([k,l,v],i)=>`<button onclick="go('${k}')"><span style="color:${['#5177d7','#1b977c','#9063c8','#bc783b'][i]}">${icon(k)}</span><div><small>${l}</small><b>${v}</b></div></button>`).join('')}</div>
- <div class="stack">${semesterPanel()}<div class="split"><section class="panel agenda"><div class="between"><h2>今日计划 <small>　${plan.length} 项</small></h2><button class="link" onclick="go('planner')">全部日程 →</button></div>${plan.slice(0,5).map((t,i)=>`<div class="item between"><time>${esc(t.time)}</time><div style="flex:1;border-left:3px solid ${tint(t.course)};padding-left:14px"><b>${esc(t.title)}</b><br><small>${esc(t.course)}　·　${t.minutes} 分钟</small></div><button aria-label="开始 ${esc(t.title)}" onclick="runTask(${i})">▷</button></div>`).join('')||'今天暂无待办'}</section>
+ <div class="stack">${IP.summary(snapshot)}${db.courses.length?semesterPanel():'<button onclick="edit(\'courses\')">＋ 创建课程</button>'}<div class="split"><section class="panel agenda"><div class="between"><h2>今日计划 <small>　${plan.length} 项</small></h2><button class="link" onclick="go('planner')">全部日程 →</button></div>${plan.slice(0,5).map((t,i)=>`<div class="item between"><time>${esc(t.time)}</time><div style="flex:1;border-left:3px solid ${tint(t.course)};padding-left:14px"><b>${esc(t.title)}</b><br><small>${esc(t.course)}　·　${t.minutes} 分钟</small></div><button aria-label="开始 ${esc(t.title)}" onclick="startToday(${i})">▷</button></div>`).join('')||'今天暂无待办'}</section>
  <div class="stack insightsCol"><section class="panel shortcuts"><h2>快速开始</h2>${[['practice','题库练习'],['ai','AI 学伴'],['mistakes','错题复盘'],['drawings','绘图训练']].map(([k,t])=>`<button onclick="go('${k}')">${icon(k)} ${t}</button>`).join('')}</section>
  
 <section class="panel"><h2>学习足迹</h2><p class="muted">近 30 天　·　${Array.from({length:30},(_,i)=>days.has(day(now-i*86400000))).filter(Boolean).length} 天有学习</p><div class="heat">${Array.from({length:30},(_,i)=>{let a=new Date();a.setDate(a.getDate()+i-29);let dt=day(a),s=times[dt];return `<div title="${dt} · ${mins(s)}" style="background:${days.has(dt)?'color-mix(in srgb,var(--green) '+Math.min(100,25+(s||0)/45)+'%,var(--surface))':'var(--bg)'};color:${s>1800?'white':'var(--muted)'}">${a.getDate()}</div>`}).join('')}</div><hr><div class="between">近期成绩 <button class="link" onclick="edit('exams')">＋ 记录</button></div>${db.exams.slice().sort((a,b)=>a.at-b.at).slice(-4).map(x=>`<button class="link" onclick="edit('exams','${x.id}')">${esc(x.name||x.course)} ${pct(x.score)}</button>`).join(' → ')||'<small>暂无成绩记录</small>'}</section></div></div>
@@ -95,7 +97,14 @@ function home(){
  ${db.questions.some(q=>q.demo)?'<small>含自编示范内容 · 作答会计入统计。可在「数据与设置」清除。</small>':''}
  ${now-(db.settings.backup||0)>7*86400000?'<div class="between panel">本地数据不会自动同步，请每周备份。<button onclick="backup()">导出 JSON</button></div>':''}</div>`)
 }
-function startToday(i=0){if(todayPlan().length)runTask(i);else if(dueCards().length)startCards(dueCards().map(c=>c.id));else if(db.questions.length)startQuiz(db.questions.slice().sort(()=>Math.random()-.5).slice(0,10).map(q=>q.id));else go('data')}
+let homeTasks=[]
+function startToday(i=0){
+ const t=homeTasks[i]
+ if(!t)return IP.openToday()
+ const current=todayPlan().find(x=>x.id===t.id)
+ if(!current){home();return toast('计划已更新，请重新选择任务')}
+ IP.start(current)
+}
 let ticker
 function studyTimer(course,minutes,title){
  if(ticker)return toast('请先结束当前计时')

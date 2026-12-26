@@ -42,7 +42,7 @@ function calendar(events){
   for(const a of events){
     const time=a.date.replace(/-/g,'')+'T'+a.time.replace(':','')+'00'
     lines.push('BEGIN:VEVENT','UID:'+icsEscape(a.id)+'@synapse.local','DTSTAMP:'+stamp,'DTSTART:'+time,
-      'DURATION:PT'+Math.round(a.minutes)+'M','SUMMARY:'+icsEscape(a.title),'END:VEVENT')
+      'DURATION:PT'+Math.round(a.minutes)+'M','SUMMARY:'+icsEscape(a.title),...(a.deadline?['DESCRIPTION:'+icsEscape('截止日期 '+a.deadline)]:[]),'END:VEVENT')
   }
   return [...lines,'END:VCALENDAR',''].map(fold).join('\r\n')
 }
@@ -113,9 +113,61 @@ const clock = n=>pad(Math.floor(n/60))+':'+pad(n%60)
 const timeNum = t=>+(t.slice(0,2))*60+(+t.slice(-2))
 const optionalCourse = id=>'<option value="">All courses · 全部课程</option>'+courseOptions(id)
 let view='week', focus='', editing=null, shown=[], plans=new Map(), dragging=null
+// Derive reminders from existing records. No recurring writes or synthetic history.
+const validDate=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&s>='1900-01-01'&&s<='9998-12-31'&&local(s+'T12:00:00')===s
+function deadlineText(t,ref=today()){
+  if(!t.deadline)return ''
+  const n=distance(t.deadline,ref)
+  return n<0?'已逾期 '+(-n)+' 天':n===0?'今天截止':n===1?'明天截止':n+' 天后截止'
+}
+function snapshot(){
+  const date=today(), bundle=project(date).get(date)
+  const plan=bundle.items.filter(t=>!t.done&&t.kind!=='break')
+  const through=plus(date,6)
+  const deadlines=db.tasks.filter(t=>!t.done&&t.kind!=='break'&&t.deadline&&t.deadline<=through)
+    .sort((a,b)=>a.deadline.localeCompare(b.deadline)||a.date.localeCompare(b.date))
+  const waiting=bundle.waiting.filter(t=>t.kind!=='break')
+  const moved=plan.filter(t=>t.planned&&t.planned<date).length
+  const retry=sum(plan.filter(t=>t.retry),t=>t.ids.length)
+  return {date,plan,deadlines,waiting,moved,retry,left:bundle.left}
+}
+function summary(s,compact=false){
+  const stats=[s.plan.length?'今日待办 '+s.plan.length+' 项':'',s.moved?'顺延 '+s.moved+' 项':'',s.retry?'错题重练 '+s.retry+' 道':'',
+    s.waiting.length?'待排 '+s.waiting.length+' 项':'',s.deadlines.length?'临近或逾期 '+s.deadlines.length+' 项':''].filter(Boolean)
+  const due=s.deadlines.map((t,i)=>{
+    const missed=t.deadline<=s.date,waiting=s.waiting.some(x=>x.id===t.id)
+    return `<div class="dueRow"><span class="dueFlag ${missed?'urgent':''}">${deadlineText(t,s.date)}</span>
+      <div><strong>${e(t.title)}</strong><small>${e(t.course||'个人')} · ${e(t.deadline)} 截止${waiting?' · 尚未排入':t.date>t.deadline?' · 计划晚于截止日':''}</small></div>
+      <button type="button" class="link" onclick="IP.locate(${i})">查看任务 ↗</button></div>`
+  })
+  return `<section class="studyPulse ${compact?'':'panel'}" aria-label="动态学习任务">
+    <div class="between"><div><h3>动态学习任务</h3><small>${stats.join('　·　')||'按本机学习记录更新，未来 7 天暂无待交任务'}</small></div>
+    <div class="row">${!compact||s.waiting.length?'<button type="button" onclick="IP.openToday()">今日计划</button>':''}
+    ${!compact?'<button type="button" class="primary" onclick="IP.newToday()">＋ 添加任务</button>':''}</div></div>
+    ${due.slice(0,3).join('')}${due.length>3?'<details><summary>另有 '+(due.length-3)+' 项截止提醒</summary>'+due.slice(3).join('')+'</details>':''}
+    </section>`
+}
+let renderedDay='',lastSync=0
+function refreshIfIdle(){
+  if(!db||document.hidden||window.sessionActive||editing&&route==='planner'||dragging!==null||
+    el('modal')?.open||!['home','planner'].includes(route)||document.activeElement?.matches?.('input,textarea,select,button:focus-visible'))return
+  if(route==='home'&&(el('termLecture')?.value||el('termCourse')?.matches?.(':focus')))return
+  if(document.querySelector('#view details[open]'))return
+  const now=Date.now()
+  if(local(now)===local(lastSync)&&![...db.questions,...db.cards].some(x=>x.due>lastSync&&x.due<=now))return
+  const selected=route==='home'&&el('termCourse')?.value
+  if(route==='planner'&&focus!==renderedDay)return
+  if(route==='planner')focus=today()
+  redraw()
+  if(selected&&el('termCourse'))el('termCourse').value=selected
+  lastSync=now
+}
+document.addEventListener('visibilitychange',refreshIfIdle)
+setInterval(refreshIfIdle,60000)
+
 function candidates(){
-  const qs=by(db.questions,q=>q.course), ps=by(db.points,p=>p.course)
-  const pq=by(db.questions,q=>q.point), pc=by(db.cards.filter(c=>!c.paused),c=>c.point)
+  const qs=by(db.questions.filter(q=>!q.paused),q=>q.course), ps=by(db.points,p=>p.course)
+  const pq=by(db.questions.filter(q=>!q.paused),q=>q.point), pc=by(db.cards.filter(c=>!c.paused),c=>c.point)
   const at=by(db.attempts,r=>r.q), rv=by(db.reviews,r=>r.card)
   const due=by(dueCards(),c=>c.course)
   const wrong=new Set(wrongQuestions().map(q=>q.id))
@@ -124,6 +176,13 @@ function candidates(){
     const exam=distance(c.exam,date), questions=qs.get(c.id)||[], points=ps.get(c.id)||[]
     const urgency=exam>=0?100/(1+exam/7):0
     const base=urgency+(db.settings.focusCourse===c.id?22:0)+clamp(c.credits||5,1,30)+clamp(c.weight||50,1,100)/6+Math.log2(points.length+1)*2
+    // A due mistake has its own queue. Ordinary practice cannot pull it forward.
+    const retry=questions.filter(q=>wrong.has(q.id)&&(!q.due||q.due<=now)).sort((a,b)=>(a.due||0)-(b.due||0))
+    if(retry.length){
+      const ids=retry.map(q=>q.id)
+      list.push({kind:'quiz',retry:true,course:c.id,title:'到期错题重练',minutes:ids.length*4,ids,
+        score:base+200,reason:'错题或猜对的题已到复习时间'})
+    }
     const cards=due.get(c.id)||[]
     if(cards.length){
       const late=cards.filter(x=>x.due&&local(x.due)<date).length
@@ -143,10 +202,16 @@ function candidates(){
     }).sort((a,b)=>b.rank-a.rank)
     const idsForCourse=new Set(points.map(p=>p.id)),loose=questions.filter(q=>!idsForCourse.has(q.point))
     if(loose.length)items.unshift({q:loose,rank:loose.some(q=>wrong.has(q.id))?80:42,reason:'待关联题目 · '+loose.length+' 道'})
-    for(const [i,{q,p,rank,reason}] of items.slice(0,5).entries()){
+    let offered=0
+    for(const {q,p,rank,reason} of items){
+      if(offered>=5)break
+      const eligible=q.filter(x=>!wrong.has(x.id)&&(!x.due||x.due<=now)&&
+        (x.due||!(at.get(x.id)||[]).some(a=>local(a.at)===date)))
+      if(q.length&&!eligible.length)continue
+      const i=offered++
       const recent=new Set(db.tasks.filter(t=>t.done&&t.point===p?.id&&t.course===c.id&&t.date>=plus(date,-2)).map(t=>t.point))
       const qscore=x=>(x.due&&x.due<=now?30:0)+(wrong.has(x.id)?20:0)+(!at.has(x.id)?10:0)+(realPast(x)?4:0)
-      const ids=[...q].sort((a,b)=>qscore(b)-qscore(a)).slice(0,10).map(x=>x.id)
+      const ids=eligible.sort((a,b)=>qscore(b)-qscore(a)).slice(0,10).map(x=>x.id)
       list.push({kind:q.length?'quiz':'read',course:c.id,point:p?.id,title:(q.length?'Recall · ':'自我解释 · ')+(p?.name||'待关联题目'),
         score:base+rank-i*17-(recent.size?20:0),minutes:q.length?Math.min(35,Math.max(8,ids.length*4)):20,ids,
         reason:reason+(exam>=0?' · 考前 '+exam+' 天':'')})
@@ -157,8 +222,8 @@ function candidates(){
 // Manually scheduled work gets reserved first. Unfinished work moves forward
 // virtually, so reopening a calendar day never duplicates records or study time.
 function project(end){
-  const day0=today(), bundles=new Map(), max=budget()
-  const auto=candidates(), pending=db.tasks.filter(t=>!t.done&&t.date<=end&&(t.kind!=='break'||t.date>=day0)).sort((a,b)=>a.date.localeCompare(b.date)||a.time.localeCompare(b.time))
+  const day0=today(), bundles=new Map()
+  const auto=candidates(), pending=db.tasks.filter(t=>!t.done&&t.date<=end&&(t.kind!=='break'||t.date>=day0)).sort((a,b)=>(a.deadline||'9999').localeCompare(b.deadline||'9999')||a.date.localeCompare(b.date)||a.time.localeCompare(b.time))
   const used=Math.ceil(duration(allEvents().filter(x=>local(x.at)===day0))/60)
   const done=by(db.tasks.filter(t=>t.done||t.date<day0&&t.kind==='break'||distance(t.date,day0)>=370),t=>t.date)
   for(const [d,finished] of done) bundles.set(d,{items:finished,left:0,waiting:[]})
@@ -178,9 +243,9 @@ function project(end){
     }
     for(const t of finished) slot(t.minutes,t.time)
     for(const t of pending.slice()){
-      if(t.date>d)break
+      if(t.date>d)continue
       if(t.kind==='break'&&t.date<d) continue
-      const tm=t.minutes<=left&&slot(t.minutes,t.time)
+      const tm=t.minutes<=left&&(slot(t.minutes,t.time)||(t.date<d&&slot(t.minutes,'09:00')))
       if(!tm){waiting.push(t);continue}
       items.push({...t,date:d,time:tm,planned:t.date})
       left-=t.minutes
@@ -189,23 +254,37 @@ function project(end){
     busy.push(...classTimes(d))
     let count=0
     const off=distance(d,day0)
-    const pool=auto.filter(a=>off===0||a.kind!=='cards')
+    const pool=auto.filter(a=>off===0||a.kind!=='cards'&&!a.retry)
+    const reserved=new Set()
+    for(const t of [...items,...waiting,...pending]){
+      if(t.done&&t.date!==d)continue
+      if(Array.isArray(t.ids))for(const id of t.ids)reserved.add(t.kind+'/'+id)
+    }
     for(let i=0;i<pool.length&&left>0&&count<10;i++){
       const a=pool[(i+(off?off*3:0))%pool.length]
-      const origin='auto-'+d+'-'+a.course+'-'+a.kind+'-'+(a.point||'all')
-      if(taken.has(origin)||items.some(t=>t.course===a.course&&t.kind===a.kind&&t.point===a.point))continue
-      const mins=Math.min(a.minutes,left)
-      if(mins<Math.min(5,a.minutes))continue
-      const tm=slot(mins,a.kind==='cards'?(db.settings.cardAt||'13:30'):(db.settings.recallAt||'19:00'))||slot(mins,'09:00')
+      const origin='auto-'+d+'-'+a.course+'-'+(a.retry?'retry':a.kind)+'-'+(a.point||'all')
+      const free=a.ids.filter(id=>!reserved.has(a.kind+'/'+id)).slice(0,a.retry?8:25)
+      if(a.ids.length&&!free.length)continue
+      if(taken.has(origin)||items.some(t=>t.course===a.course&&t.kind===a.kind&&t.point===a.point&&!!t.retry===!!a.retry))continue
+      const full=a.ids.length?Math.ceil(a.minutes*free.length/a.ids.length):a.minutes
+      const mins=Math.min(full,left)
+      if(mins<Math.min(5,full))continue
+      const ideal=a.kind==='cards'?(db.settings.cardAt||'13:30'):(db.settings.recallAt||'19:00')
+      const now=new Date(Date.now())
+      const earliest=off?0:now.getHours()*60+now.getMinutes()
+      const tm=slot(mins,clock(Math.max(earliest,timeNum(ideal))))||slot(mins,clock(Math.max(earliest,540)))
       if(!tm)continue
-      items.push({...a,origin,id:origin,auto:true,date:d,time:tm,minutes:mins,ids:a.ids.slice(0,Math.ceil(a.ids.length*mins/a.minutes))})
+      const ids=free.slice(0,Math.max(1,Math.floor(free.length*mins/full)))
+      for(const id of ids)reserved.add(a.kind+'/'+id)
+      const title=a.retry?'错题重练 · '+ids.length+' 道':a.kind==='cards'?'Flashcards · '+ids.length+' 张':a.title
+      items.push({...a,title,origin,id:origin,auto:true,date:d,time:tm,minutes:mins,ids})
       count++;left-=mins
     }
     items.sort((a,b)=>a.time.localeCompare(b.time));bundles.set(d,{items,left,waiting})
   }
   return bundles
 }
-function todayPlan(){return project(today()).get(today()).items.filter(t=>!t.done&&t.kind!=='break')}
+function todayPlan(){return snapshot().plan}
 function start(t){
   if(!t)return toast('暂无待办')
   const ids=new Set((t.kind==='cards'?dueCards():db.questions).map(q=>q.id))
@@ -226,25 +305,28 @@ function commit(t){
   save();editing=null;planner()
 }
 function planner(){
-  if(!focus)focus=today()
+  if(!focus||(!editing&&focus===renderedDay&&renderedDay!==today()))focus=today()
+  renderedDay=today();lastSync=Date.now()
   const day0=today(), month=focus.slice(0,7)+'-01'
   const first=view==='month'?monday(month):view==='week'?monday(focus):focus
   const days=range(view==='month'?42:view==='week'?7:1).map(i=>plus(first,i))
   plans=project(days.at(-1))
   const bundle=plans.get(focus)||{items:[],waiting:[],left:0}
   shown=[...bundle.items].sort((a,b)=>a.time.localeCompare(b.time)).concat(bundle.waiting)
+  const deadlineDays=by(db.tasks.filter(t=>!t.done&&t.deadline),t=>t.deadline)
   const cal=days.map(d=>{
-    const a=plans.get(d)?.items||[], exam=db.courses.filter(c=>c.exam===d)
-    return `<button class="iday ${d===focus?'active':''}" ondragover="event.preventDefault()" ondrop="IP.drop('${d}',event)" onclick="IP.set('${d}')" title="${e([d,...a.map(x=>x.title),...exam.map(c=>c.name)].join(' · '))}"><span>${d.slice(-2)} ${d===day0?'●':''}</span><span>${a.length?sum(a,t=>t.minutes)+'m':''} ${exam.length?'✦':''}</span><span class="idesk">${exam.map(c=>e(c.id)).join(' ')||a.slice(0,5).map(()=>'<i></i>').join(' ')}</span></button>`
+    const a=plans.get(d)?.items||[], deadlines=deadlineDays.get(d)||[], exam=db.courses.filter(c=>c.exam===d)
+    return `<button class="iday ${d===focus?'active':''}" ondragover="event.preventDefault()" ondrop="IP.drop('${d}',event)" onclick="IP.set('${d}')" title="${e([d,...a.map(x=>x.title),...exam.map(c=>c.name),...deadlines.map(t=>t.title+" 截止")].join(' · '))}"><span>${d.slice(-2)} ${d===day0?'●':''}${deadlines.length?'<b class="dueMark"> 截止 '+deadlines.length+'</b>':''}</span><span>${a.length?sum(a,t=>t.minutes)+'m':''} ${exam.length?'✦':''}</span><span class="idesk">${exam.map(c=>e(c.id)).join(' ')||a.slice(0,5).map(()=>'<i></i>').join(' ')}</span></button>`
   }).join('')
   const tasks=shown.map((t,i)=>{
     const wait=i>=bundle.items.length
     const action=s=>'IP.'+s+'('+i+')'
     return (i===bundle.items.length?'<h4>待顺延 · 当日预算或时间段不足</h4>'+no('超过单日预算的任务请拆分；未完成的任务按日期优先补排。'):'')+
     `<div class="itask ${t.done?'done':''}" draggable="true" ondragstart="IP.drag(${i},event)" ondragend="IP.release()"><small>${e(t.time)} · ${e(t.minutes)}m · ${e(t.course||'Personal')} ${t.auto?' · 推荐':''} ${t.planned&&t.planned!==focus?' · 从 '+e(t.planned)+' 顺延':''}</small><br><strong>${e(t.title)}</strong>
+    ${t.deadline?'<br><small class="deadlineNote">'+e(t.deadline)+' 截止 · '+(t.done?'已完成':deadlineText(t))+(t.date>t.deadline&&!t.done?' · 排期晚于截止日':'')+'</small>':''}
     ${t.reason?'<br><small>'+e(t.reason)+'</small>':''}<div class="irow">
     ${!wait&&!t.done&&t.kind!=='break'?sub('开始',action('run'),true):''}
-    ${!wait?sub(t.done?'撤回完成':'完成',action('toggle')):''}
+    ${!wait||!t.auto?sub(t.done?'撤回完成':'完成',action('toggle')):''}
     ${sub('调整',action('modify'))}${!t.done?sub('明日',action('later')):''}
     ${!t.auto?sub('删除',action('del')):''}</div></div>`
   }).join('')
@@ -256,22 +338,35 @@ function planner(){
   const form=x?`<form onsubmit="IP.submit(event)" class="iinfo"><div class="iform">
    <label>任务 / 作业<input required name="title" maxlength="160" value="${e(x.title)}"></label>
    <label>课程<select name="course">${optionalCourse(x.course)}</select></label>
-   <label>日期<input type="date" name="date" required value="${e(x.date)}"></label>
+   <label>计划日期<input type="date" name="date" required value="${e(x.date)}"></label>
+   ${x.kind==='manual'?'<label>截止日期（选填）<input type="date" name="deadline" value="'+e(x.deadline)+'"></label>':''}
    <label>时间<input type="time" name="time" required value="${e(x.time)}"></label>
    <label>分钟<input type="number" min="1" max="720" name="minutes" required value="${e(x.minutes)}"></label>
-   </div><br><button class="primary">保存</button> ${sub('取消','IP.cancel()')}</form>`:''
-  frame(title('学习计划','每周 '+db.settings.hours+'h · 今日上限 '+budget()+' 分钟 · 未完成的自定任务自动顺延')+
+   </div>${x.kind==='manual'?'<p><small>计划日期决定哪天开始做。截止日期用于提醒，顺延时保持不变。</small></p>':'<br>'}<button class="primary">保存</button> ${sub('取消','IP.cancel()')}</form>`:''
+  frame(title('学习计划','每周 '+db.settings.hours+'h · 今日上限 '+budget()+' 分钟 · 自定任务优先，未完成时顺延，截止日期不变')+
    `<div class="irow between"><div class="irow">${['day','week','month'].map((v,i)=>sub(['日','周','月'][i],`IP.mode('${v}')`,view===v)).join('')}</div>
      <div class="irow">${sub('‹ 上一页','IP.shift(-1)')}<input type="date" aria-label="计划日期" value="${focus}" onchange="IP.set(this.value)">${sub('下一页 ›','IP.shift(1)')}${sub('今天','IP.set()')}</div></div>
      ${view!=='day'?'<div class="imonth">'+['一','二','三','四','五','六','日'].map(x=>'<small>周'+x+'</small>').join('')+cal+'</div>':''}
      <div class="irow between iblock"><h3>${e(focus)} · ${sum(bundle.items,t=>t.minutes)} min</h3><div class="irow">
      <button onclick="planPrefs()">学习节奏与课表</button><button class="primary" onclick="IP.add(false)">＋ 添加任务</button>${sub('休息','IP.add(true)')}${sub('导出当前视图 ICS',`IP.ics('${first}','${days.at(-1)}')`)}</div></div>
      ${form}<div class="igrid"><div class="ipanel">${tasks||no(focus<day0?'没有已完成记录':distance(focus,day0)>369?'自动排程仅预览未来 370 天':'暂无任务，添加自习或课程内容开始。')}</div>
-     <div class="ipanel"><h3>考试倒计时</h3>${exams||no('请先添加一门课程')}
-     <details><summary>安排依据与操作</summary><p class="muted">先锁定自定任务和休息，再按考试距离、学分、考试占比、知识点数、重要度、历史练习、逾期量及真题次数排序。默认缺失学分按 5、占比按 50% 估计。午后安排卡片，晚上优先主动回忆。未来预览会轮换内容，当天根据实际到期重排。</p>
+     <div class="ipanel">${summary(snapshot(),true)}<h3>考试倒计时</h3>${exams||no('请先添加一门课程')}
+     <details><summary>安排依据与操作</summary><p class="muted">先安排已到计划日期的自定任务，截止日近的优先。到期错题单独重练，未到期的题暂不推荐。每次打开时按本机记录更新，不会自动确认作业已提交。预留自定任务和休息，再按考试距离、学分、考试占比、知识点数、重要度、历史练习、逾期量及真题次数排序。默认缺失学分按 5、占比按 50% 估计。午后安排卡片，晚上优先主动回忆。未来预览会轮换内容，当天根据实际到期重排。</p>
      <p class="muted">拖拽到周/月日期或点击调整来锁定任务。完成勾选仅记录进度，计时器和答题记录才计入统计。日上限含休息，以已完成计划与实记时长较大值扣减。练习时长为建议值。</p></details></div></div>`)
 }
 const IP={
+  stamp(){lastSync=Date.now()},
+  start,validDate,snapshot,summary,
+  openToday(){focus=today();editing=null;go('planner')},
+  newToday(){IP.openToday();IP.add(false);document.querySelector('.ins form')?.scrollIntoView({block:'center'})},
+  locate(index){
+    const t=snapshot().deadlines[index]
+    if(!t)return
+    focus=t.date<today()?today():t.date
+    editing={...t,date:focus}
+    go('planner')
+    document.querySelector('.ins form')?.scrollIntoView({block:'center'})
+  },
   set(d=today()){if(d&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&d>='1900-01-01'&&d<='9998-12-31'){focus=d;editing=null;planner()}},
   mode(v){view=v;planner()},
   shift(n){if(view!=='month')return IP.set(plus(focus,n*(view==='day'?1:7)))
@@ -279,20 +374,27 @@ const IP={
   add(rest){editing={title:rest?'休息':'',time:rest?'13:00':'18:00',date:focus,kind:rest?'break':'manual',minutes:rest?15:30,course:'',done:false,id:uid(),created:Date.now()};planner()},
   cancel(){editing=null;planner()},
   submit(ev){ev.preventDefault();const x=Object.fromEntries(new FormData(ev.target));x.minutes=+x.minutes
+    if(!validDate(x.date)||x.deadline&&!validDate(x.deadline))return toast('请检查计划日期和截止日期')
+    if(!Number.isInteger(x.minutes)||x.minutes<1||x.minutes>720)return toast('请检查任务时长')
+    if(x.deadline&&x.date>x.deadline&&!editing.done&&!confirm('排期已晚于截止日期，仍保留原截止日期并保存吗？'))return
     if(x.date<today()&&!editing.done)return toast('未完成任务请安排在今天或未来')
     if(!x.title.trim())return toast('请输入任务标题')
     if(editing.course!==x.course&&editing.ids)return toast('锁定推荐任务时不可更换课程，可另建自定任务')
-    if(x.minutes>budget()&&!editing.done)return toast('超过单日上限，请先拆分任务')
+    if(x.minutes>budget(x.date)&&!editing.done)return toast('超过单日上限，请先拆分任务')
     focus=x.date;commit({...editing,...x})},
   release(){dragging=null},
   drag(i,event){dragging=i;event.dataTransfer.setData('text/plain',String(i))},
   drop(d,event){event.preventDefault();if(dragging===null)return
     if(d<today()&&!shown[dragging].done){dragging=null;return toast('请拖到今天或未来日期')}
-    focus=d;const t=shown[dragging];dragging=null;commit({...t,date:d})},
+    const t=shown[dragging];dragging=null
+    if(t.deadline&&t.deadline<d&&!t.done&&!confirm('新排期已超过截止日，仍要移动吗？'))return
+    focus=d;commit({...t,date:d})},
   toggle(i){commit({...shown[i],done:!shown[i].done})},
   modify(i){editing=shown[i];planner();document.querySelector('.ins form')?.scrollIntoView({block:'center'})},
   run(i){start(shown[i])},
-  later(i){commit({...shown[i],date:plus(focus,1)})},
+  later(i){const t=shown[i],date=plus(focus,1)
+    if(t.deadline&&t.deadline<date&&!confirm('明天已超过截止日，仍要顺延吗？'))return
+    commit({...t,date});toast('已移到 '+date+(t.deadline?'，截止日保持不变':''))},
   del(i){removeItem('tasks',shown[i].id)},
   ics(first,last){const events=[...plans].filter(([d])=>d>=first&&d<=last).flatMap(([,a])=>a.items)
     if(!events.length)return toast('此视图没有可导出的任务')

@@ -18,3 +18,24 @@ body{font-family:-apple-system,BlinkMacSystemFont,"PingFang SC",Arial,sans-serif
 .lecture h2{margin-bottom:3px}
 .lecture .row button{padding:9px 16px}
 @media(max-width:720px){.setup .hero.focus>div{max-width:90%}.setup .helix{opacity:.25}.lecture .row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Live plan and seven-day deadline list */
+.studyPulse {min-width:0;overflow-wrap:anywhere}
+.studyPulse h3{margin:0 0 3px;font-size:17px}
+.studyPulse small{display:block;line-height:1.55}
+.ins .studyPulse{padding:0 0 18px;margin:0 0 20px;border-bottom:1px solid var(--line)}
+.dueRow{display:grid;grid-template-columns:6.5em minmax(0,1fr) auto;align-items:center;gap:12px;padding:13px 0 0;margin-top:13px;border-top:1px solid var(--line)}
+.dueFlag{border-radius:8px;padding:5px 7px;text-align:center;background:var(--soft);color:var(--blue);font-size:12px;font-weight:600}
+.dueFlag.urgent{background:#fff1e2;color:#964316}
+.dark .dueFlag.urgent{background:#483125;color:#ffd2a2}
+.ins .deadlineNote,.ins .dueMark{color:#ab4b20;font-weight:600;opacity:1}
+.dark .ins .deadlineNote,.dark .ins .dueMark{color:#ffc795}
+.dueMark{font-size:11px;white-space:normal}
+.studyPulse summary{cursor:pointer;color:var(--blue);margin-top:12px}
+@media(max-width:640px){
+ .dueRow{grid-template-columns:minmax(0,1fr) auto;gap:6px}
+ .dueRow>div{grid-column:1/-1;grid-row:2}
+ .dueFlag{justify-self:start}
+ .ins .dueMark{display:block;font-size:10px}
+ .focus h2{overflow-wrap:anywhere}
+}

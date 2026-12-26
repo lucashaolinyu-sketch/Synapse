@@ -2,7 +2,7 @@
 function welcomeStudy(){
  show(`<div class="stack setup">
  <section class="hero focus"><div><p class="eyebrow">SYNAPSE　/　STUDY</p>
- <h1>开始新学期</h1><p>可以接着上次的进度学习，也可以先建一门新课。</p>
+ <h1>开始新学期</h1><p>导入进度，或创建一门课程。添加作业后，首页会按截止日和练习记录更新待办。</p>
  <button class="primary" onclick="go('data')">导入已有备份</button> <button onclick="edit('courses')">＋ 创建课程</button></div>
  <svg class="helix" viewBox="0 0 360 200" aria-hidden="true">${Array.from({length:24},(_,i)=>{
  const h=65*Math.sin(i*.26),x=i*14+12

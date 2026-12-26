@@ -66,6 +66,7 @@ function validateBackup(raw){
  if(!validID(x?.id)||ids.has(x.id))throw Error(k+' 编号重复或无效')
  ids.add(x.id)
  if(k==='trash'){if(!buckets.includes(x.k)||x.k==='trash'||!validID(x.x?.id))throw Error('回收站格式不符');continue}
+ if(k==='tasks'&&x.deadline!=null&&x.deadline!==''&&!IP.validDate(x.deadline))throw Error('任务截止日期无效')
  if(k==='tasks'&&(!/^\d{4}-\d\d-\d\d$/.test(x.date)||!/^\d\d:\d\d$/.test(x.time)||!Number.isFinite(x.minutes)))throw Error('计划格式错误')
  if(['attempts','reviews','sessions','exams'].includes(k)&&(!Number.isFinite(x.at)||isNaN(new Date(x.at).getTime())))throw Error('时间无效')
  if(k==='attempts'&&(!validID(x.q)||typeof x.correct!=='boolean'))throw Error('作答记录无效')
