@@ -19,7 +19,9 @@
 <p align="center">
   v1.4　·　Chinese interface / 中文界面　·　No account or API key needed / 无需注册或密钥
 </p>
-
+> Built with AI coding tools, based on my own study needs.
+>
+> 由 AI 编程工具构建，源于我自己的学习需求。
 ## English
 
 **What should I study tonight?** Open Synapse to see which assignments are due, which flashcards are ready and which questions you got wrong or guessed. You can trace a question back to its lecture and check whether you covered the slides that matter for your exam.
