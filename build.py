@@ -14,7 +14,7 @@ html=(s/'base.html').read_text().replace('/*STYLE*/',(s/'styles.css').read_text(
 html=html.replace('</head>','<!--'+licenses+'--></head>')
 
 (dist/'index.html').write_text(html.replace('<!--manifest-->','<link rel="manifest" href="app.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><script>if(location.protocol!=="file:" && "serviceWorker" in navigator)navigator.serviceWorker.register("./sw.js").catch(console.warn)</script>'))
-(dist/'app.webmanifest').write_text(json.dumps(dict(name='Synapse 1.3 — Personal Learning OS',short_name='Synapse',start_url='./',display='standalone',background_color='#f6f8fc',theme_color='#315fd2',icons=[dict(src=f'icon-{n}.png',sizes=f'{n}x{n}',type='image/png') for n in (192,512)])))
+(dist/'app.webmanifest').write_text(json.dumps(dict(name='Synapse 1.4 — Personal Learning OS',short_name='Synapse',start_url='./',display='standalone',background_color='#f6f8fc',theme_color='#315fd2',icons=[dict(src=f'icon-{n}.png',sizes=f'{n}x{n}',type='image/png') for n in (192,512)])))
 (dist/'sw.js').write_text("""const prefix='synapse-study-'+self.registration.scope+'@',key=prefix+'synapse-v1.0.0',urls=['./','./index.html','./app.webmanifest','./icon-192.png','./icon-512.png'];
 self.oninstall=e=>e.waitUntil(caches.open(key).then(c=>c.addAll(urls)));
 self.onactivate=e=>e.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith(prefix)&&k!==key).map(k=>caches.delete(k)))).then(()=>self.clients.claim()));
