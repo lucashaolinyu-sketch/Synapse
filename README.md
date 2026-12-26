@@ -1,72 +1,143 @@
-# Synapse v1.4 · 学期学习工作台
+<p align="center">
+  <img src="docs/icon-192.png" width="72" height="72" alt="Synapse">
+</p>
 
-一套可以在浏览器使用的个人复习工具。按讲次整理课件、知识点、题目和卡片，跟踪错题、写作版本、练习和复习日期。适合离线运行，也可以发布到 GitHub Pages。
+<h1 align="center">Synapse</h1>
 
-**先打开 [docs/index.html](docs/index.html)。** 如果正在 GitHub 浏览代码，请先下载并解压仓库后在浏览器中打开这个文件，或者使用已发布的 Pages 网址。无需安装 Python、Node 或申请 API 密钥即可进行日常练习。
+<p align="center">
+  <strong>An offline study planner that brings missed questions back when they’re due.</strong><br>
+  一款能离线使用的学习计划工具。错题到期再练，作业顺延也记得原来的截止日。
+</p>
 
-## v1.4 · 动态学习任务
+<p align="center">
+  <a href="https://github.com/lucashaolinyu-sketch/Synapse/archive/refs/heads/main.zip"><strong>Download ZIP · 下载使用</strong></a>　·　
+  <a href="#english">English</a>　·　
+  <a href="#中文指南">中文指南</a>　·　
+  <a href="https://github.com/lucashaolinyu-sketch/Synapse/issues">Feedback · 反馈</a>
+</p>
 
-打开「学习计划 → ＋ 添加任务」，填写任务名称、计划日期、时间和预计分钟数。作业还可以填写截止日期。计划日期决定从哪天开始排，截止日期决定提醒与优先级。课程和作业信息由你录入，应用不会读取邮箱或教学平台，也不会代交作业。
+<p align="center">
+  v1.4　·　Chinese interface / 中文界面　·　No account or API key needed / 无需注册或密钥
+</p>
 
-- **举例**　报告周三开始写、周五截止。周三没做完，周四会尝试补排，周五仍是截止日。点「完成」后提醒消失。误点可以在计划内「撤回完成」。
-- **首页**　显示从今天起七个自然日内待交和已逾期的任务。时间不够的任务保留在「待顺延」。排期越过截止日会标注，系统不会自动修改截止日。导出 ICS 时，事件时间仍为学习时段，说明中保留作业截止日期。
-- **复习**　已到期的错题或猜对题单独组成重练任务，每批最多八道。已排到未来的题目不会同时进入普通练习。卡片遵守暂停状态和每日限额。课程表可在「学习节奏与课表」中设置。未来推荐为预览，每天按实际学习记录重算。
-- **更新时机**　进入首页或计划时重算。停留在首页或今天的计划时，每分钟检查到期变化，回到页面也会检查。正在作答、填表或编辑讲次时暂缓刷新。关闭页面后没有后台推送，下次打开时补算。无需模型或 API 密钥。
-- **从 v1.3 升级**　先在旧版导出完整 JSON 备份。打开新版后检查原有课程和题数，已有记录无需重复导入。空库可恢复备份，两个库都有进度时先分别备份再合并。旧任务的截止日期默认为空。当前仓库只提供空库程序，切勿提交个人资料、课件、JSON 备份或凭证。
+## English
 
-## 第一次打开
+**What should I study tonight?** Open Synapse to see which assignments are due, which flashcards are ready and which questions you got wrong or guessed. You can trace a question back to its lecture and check whether you covered the slides that matter for your exam.
 
-- **已有个人版**　先在原应用的「数据与设置」下载「完整 JSON 备份」。然后在空白 Web 版首页选择「导入已有备份」，在「恢复 / 载入数据库」选择备份并核对数量，确认后刷新看记录是否仍在。
-- **两边都有数据**　两边分别备份，使用「跨设备合并」，不要直接恢复。相同编号的正文冲突优先保留本机版本。检查冲突列表后再确认。
-- **新学期从零开始**　点击「创建课程」，填写固定编号（如 BIO101）、课程名称、学分及考试占比，确定考试日后再录入日期。进入「学习计划 → 学习节奏与课表」添加固定上课时间。
-- **不依赖账号**　Web 版默认空库。仓库不包含个人课程、题库、原卷、私人备份或 API 凭证。换浏览器、设备、域名或站点路径后可能会打开另一个库。请在切换前备份。文件版和网站版不会自动交换数据。
+### Try it with one assignment
 
-## 每节课后怎么更新
+1. [Download the ZIP](https://github.com/lucashaolinyu-sketch/Synapse/archive/refs/heads/main.zip), unzip it and open `docs/index.html` in your browser. The app starts empty. No installation is required.
+2. Select **创建课程** (Create course) and add a course such as `BIO101`.
+3. Go to **学习计划 → ＋ 添加任务** (Study plan → Add task). Add a 30-minute lab report session for today and set the deadline for tomorrow.
+4. Open **今日概览** (Today). You’ll see the report and its deadline. Mark it complete in the planner and the reminder disappears. You can undo that action.
 
-1. 在首页「课后更新」选择课程，讲次统一用 `W01 L01 · Cell signalling` 这样的格式。同一讲沿用同一名称。课件改版时另存新文件名，例如加上 `rev2`。
-2. 点击「整理知识点」，在 AI 学伴加载本人有权使用的 PDF、PPTX 或 TXT。逐批对照原文件，文字提取不能覆盖所有图、扫描页与公式。原始材料只在当前页面暂存。
-3. 检查提示词，在 Claude 或 ChatGPT 网页粘贴，将返回的 JSON 数组复制到「带回学习结果」。预览并核对课程、讲次、页码、事实与来源，确认导入。网络模型会接收你主动发出的内容。
-4. 同一批内容可在 AI 学伴中切换到「PPT → Questions」和「教材 → Cards」。先保存回复，再切换。核对分值和知识点，避免没有依据的自动关联。每批最多五页，选择「下一批」继续。
-5. 回到首页点「逐页核对」。页码已关联仅表示该页至少关联过一个知识点。对照大纲、课件、教材和历年考试检查遗漏，尤其是图注、小节和只讲过一次的细节。题库练习可以按 Lecture 筛选。
-6. 填错一题时在「题目管理」编辑原记录，保留编号和练习历史。批量导入默认跳过重复题，不会覆盖旧答案。AI 练习不会被标为真题。
-7. 每周在「数据与设置」下载完整 JSON，存放在仓库外自己的文件夹中。课程数据变更无需修改代码或提交 Git。
+If you miss the session, Synapse looks for time to reschedule it. **The submission deadline stays fixed.**
 
-## 获取与运行
+| What you want to do | Where to start |
+| --- | --- |
+| Practice active recall | **题库练习** lets you filter by lecture. **错题本** tracks mistakes and lucky guesses. Due retries appear in batches of up to eight. |
+| Review flashcards | **间隔复习** uses FSRS-6 to schedule cards from your ratings, with daily limits for new cards and reviews. |
+| Find gaps before an exam | **历年真题** lets you compare past questions with your notes and check slide coverage page by page. |
+| Fit study around classes | **学习计划** lets you block out class times, adjust your workload and export the schedule as an ICS calendar. |
+| Practice longer answers | Use **Essay 写作** to keep drafts and **绘图训练** to practice diagrams. |
 
-在仓库首页选择 **Code → Download ZIP**，解压后直接打开 `docs/index.html`。无需启用 GitHub Pages。仓库公开后任何人都可查看已提交的文件和历史，浏览器内的学习记录不会随代码上传。若自行启用 Pages，请仅发布 `docs` 目录，切勿放入私人文件。
+<details>
+<summary><strong>From slides to practice questions · Optional AI workflow</strong></summary>
 
-## 修改功能后怎么更新
+On the home screen, choose **课后更新** and give the lecture a stable name, such as `W01 L01 · Cell signalling`. Open **生成练习题** or **制作卡片** and load a PDF, PPTX or TXT file you have permission to use. Synapse extracts text locally in batches of up to five pages. Check diagrams, equations and scanned pages against the original.
 
-改动源码前先导出学习库。修改 src 后在项目根目录执行以下命令，重新生成 docs。Mac 用户也可在项目根目录运行 `zsh Rebuild.command`，无需为脚本设置执行权限。
+Review the prompt before sharing it with ChatGPT or Claude. Paste the returned JSON array into **带回学习结果** and verify answers, page references and topic links before importing. Save each response before switching batches. AI-generated practice is kept separate from past exam questions.
+
+The external service receives what you send it. You can also write your own questions and skip AI entirely.
+
+</details>
+
+<details>
+<summary><strong>How updates, backups and upgrades work</strong></summary>
+
+- The dashboard shows overdue assignments and deadlines for the next seven calendar days, including today. Tasks that don’t fit stay visible in the planner. A calendar export captures the current schedule.
+- The app recalculates when you open the dashboard or planner. While idle on the dashboard or today’s plan, it checks for newly due items every minute. It doesn’t send background alerts, read Gmail or connect to Blackboard.
+- Records stay in this browser. Export a full JSON backup under **数据与设置 → 完整 JSON 备份** before upgrading, clearing browser data or switching devices. Keep it outside this public repository.
+- Upgrading from v1.3? Check your course and question counts first. Restore a backup only into an empty library. If both copies contain work, back up each one and use **跨设备合并** (Merge across devices). Review conflicts before confirming. Old tasks have no deadline until you add one.
+
+</details>
+
+**If Synapse helped you catch a missed topic or deadline, give it a ⭐ Star on GitHub.** [Tell me what you were studying](https://github.com/lucashaolinyu-sketch/Synapse/issues/new) and what you’d like to see next.
+
+## 中文指南
+
+**今晚先复习什么？** 打开 Synapse 首页，就能看到快到期的作业、该复习的卡片，以及上次答错或猜对的题。考前还能按讲次回到课件，结合历年真题，逐页检查复习遗漏。
+
+### 用一份作业试试
+
+1. [下载 ZIP 压缩包](https://github.com/lucashaolinyu-sketch/Synapse/archive/refs/heads/main.zip)，解压后用浏览器打开 `docs/index.html`。首次打开是空库，无需安装软件。
+2. 点击 **创建课程**，例如填写课程编号 `BIO101`，再填课程名称。
+3. 进入 **学习计划 → ＋ 添加任务**，添加一项“写实验报告”，计划今天做 30 分钟，截止日期选明天。
+4. 回到 **今日概览**，就能看到这份报告和“明天截止”的提醒。在计划里点 **完成**，提醒会消失。误点可以撤回。
+
+如果今天没写完，Synapse 会尝试在后续日期补排。**学习时间可以顺延，交作业的截止日保持不变。**
+
+| 你想做什么 | 从哪里开始 |
+| --- | --- |
+| 练习主动回忆 | 在 **题库练习** 按讲次选题。**错题本** 收录答错和标记为猜对的题，到期后每批最多重练 8 道。 |
+| 记住容易忘的概念 | **间隔复习** 根据你的卡片评分，用 FSRS-6 安排下次复习。每天可分别限制新卡量和复习量。 |
+| 考前查漏补缺 | 在 **历年真题** 对照课件、大纲、教材和往年考题，逐页核对知识点。 |
+| 绕开上课时间 | 在 **学习计划 → 学习节奏与课表** 录入固定课表，调整当天学习量，也可以导出 ICS 日历。 |
+| 练习长答案和画图 | 在 **Essay 写作** 保留不同版本的草稿，用 **绘图训练** 练习默画结构图。 |
+
+<details>
+<summary><strong>如何用课件生成练习题和卡片（可选）</strong></summary>
+
+1. 在首页 **课后更新** 选择课程，同一讲沿用固定名称，例如 `W01 L01 · Cell signalling`。修订课件可在文件名末尾加上 `rev2`。
+2. 选择 **整理知识点**、**生成练习题** 或 **制作卡片**，加载有权使用的 PDF、PPTX 或 TXT。应用在本机提取文字，每批最多 5 页。图表、公式和扫描页需要对照原文件。
+3. 检查提示词后再发给 ChatGPT 或 Claude。将回复里的 JSON 数组粘贴到 **带回学习结果**，预览并核对答案、讲次、页码和来源。切换批次前先保存回复。
+4. 回到 **逐页核对**，检查图注、小节和容易略过的细节。已关联页码只表示该页至少记录了一个知识点。AI 练习题与历年真题分开管理。
+5. 发现题目有误时，在 **题目管理** 编辑原记录，可以保留练习历史。批量导入默认跳过重复题。
+
+外部模型会收到你主动发送的内容。你也可以全程手动录题，离线复习。
+
+</details>
+
+<details>
+<summary><strong>动态更新、备份与旧版迁移</strong></summary>
+
+- 首页显示已逾期和从今天起 7 天内待交的任务。时间不够的任务保留在 **待顺延**。导出的 ICS 记录当前学习时段，说明中保留作业截止日期。
+- 进入首页或计划时重新计算。停留在首页或今天的计划时，空闲状态下每分钟检查一次。作答或编辑时暂缓刷新。关闭页面后没有后台推送，也不会读取 Gmail 或 Blackboard。
+- 学习记录保存在当前浏览器。建议每周及升级、换设备、清理浏览器数据前，进入 **数据与设置 → 完整 JSON 备份**。备份、课件和密钥请保存在公开仓库之外。
+- 从 v1.3 升级时，先核对课程和题目数量。有记录就不用重复导入。空库可选择 **导入已有备份 → 恢复 / 载入数据库**。两边都有进度时，先分别备份，再用 **跨设备合并** 并核对冲突。旧任务的截止日期默认为空。
+
+</details>
+
+**如果 Synapse 帮你发现了漏复习的知识点，或记住了一次截止日期，欢迎点右上角的 ⭐ Star。** 也欢迎[在 Issues 留言](https://github.com/lucashaolinyu-sketch/Synapse/issues/new)，告诉我你用它学什么、还希望增加哪些功能。
+
+## Development · 开发说明
+
+Edit the source in `src/`, then rebuild `docs/` from the project root. Run the tests with Python 3 and Node.js 24. No npm dependencies are required.
+
+修改 `src/` 后，在项目根目录运行以下命令重新构建并测试。需要 Python 3 和 Node.js 24，无需安装 npm 依赖。
 
 ```sh
 python3 build.py
-```
-
-有 Node.js 24 和 Python 3 时，可运行独立测试。无需安装 npm 依赖。
-
-```sh
 node tests/check.cjs
 python3 -B tests/test_api.py
 ```
 
-打开 docs/index.html 验证功能，提交 src 和 docs 的相应变更。若已设置分支发布，推送后等待 Pages 更新并刷新原网址。更改课程内容不需要此步骤。不要在 docs 目录放备份、讲义、原卷或其他个人文件。网页显示异常时，先保留旧数据，不要清除网站存储。
-
-| 位置 | 用途 |
+| Path · 路径 | Purpose · 用途 |
 | --- | --- |
-| docs/ | 已构建的网页、图标、离线缓存脚本 |
-| src/semester.js | 空库欢迎页和课后更新 |
-| src/assistant.js、src/materials.js | AI 任务、文件提取与讲次记录 |
-| src/insights.js | 动态任务、截止提醒、复习推荐与计划导出 |
-| src/core.js、src/transfer.js、src/bridge.js | 本地存储、备份、恢复和合并 |
-| src/server.py | 可选的 Python 本机服务，运行 python3 src/server.py |
-| tests/ | 逻辑模拟与接口模拟，不需要真实密钥 |
+| `docs/index.html` | Ready-to-use browser app · 可直接打开的网页版 |
+| `src/semester.js` | Course setup and lecture workflow · 开学与课后更新 |
+| `src/insights.js` | Planner, deadlines, analytics and ICS export · 排程、截止提醒、分析与日历导出 |
+| `src/review.js` | Review scheduling and practice · 间隔复习与练习 |
+| `src/assistant.js`, `src/materials.js` | Optional AI prompts and text extraction · 可选的 AI 提示词与文字提取 |
+| `src/core.js`, `src/transfer.js`, `src/bridge.js` | Local storage, backup and merge · 本地存储、备份与合并 |
+| `src/server.py` | Optional local model proxy · 可选的本机模型代理 |
 
-本地服务使用环境变量 SYNAPSE_ENDPOINT、SYNAPSE_MODEL 及可选的 SYNAPSE_KEY。只在本机终端设置，不写入仓库。两个网页同时写同一库时可能触发冲突保护，看到告警请先分别备份。实时设备配对为实验功能，完整迁移请用 JSON。
+For the optional proxy, set `SYNAPSE_ENDPOINT`, `SYNAPSE_MODEL` and, if needed, `SYNAPSE_KEY` locally. Run `python3 src/server.py`. Never commit credentials or personal study data.
 
-## 第三方组件与说明
+如使用模型代理，请仅在本机设置上述环境变量，再运行 `python3 src/server.py`。Mac 用户也可用 `zsh Rebuild.command` 重新构建。请勿提交凭证或个人学习资料。
 
-JSZip、pako、PDF.js 的许可文本随源码保留在 src 下，并嵌入生成的网页。仓库没有为自有代码另行指定开源许可证。请在决定开放授权时自行选择适当许可。
+### Third-party notices · 第三方组件
 
-- [GitHub 官方上传说明](https://docs.github.com/en/repositories/working-with-files/managing-files/adding-a-file-to-a-repository)
-- [GitHub Pages 发布来源](https://docs.github.com/en/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site)
+License notices for JSZip, pako and PDF.js are included in `src/` and the built app. No separate open-source license has been specified for Synapse’s own code.
+
+JSZip、pako 和 PDF.js 的许可文本随源码和构建版本保留。Synapse 自有代码尚未指定开源许可证。
