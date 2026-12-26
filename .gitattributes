@@ -1,0 +1,5 @@
+* text=auto eol=lf
+*.png binary
+*.mjs linguist-vendored
+src/vendor.js linguist-vendored
+docs/index.html linguist-generated
